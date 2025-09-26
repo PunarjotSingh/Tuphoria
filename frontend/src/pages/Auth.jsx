@@ -2,12 +2,14 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
+
 
 export default function Auth() {
   const [mode, setMode] = useState("signin");
   const [role, setRole] = useState("student"); // only used for signup toggle
   const [step, setStep] = useState(1);
+  const [termsAccepted, setTermsAccepted] = useState(false); // ✅ track terms
   const navigate = useNavigate();
 
   const [studentData, setStudentData] = useState({
@@ -81,6 +83,18 @@ export default function Auth() {
     setter(prev => ({ ...prev, [name]: value }));
   };
 
+  // ✅ helper: calculate age
+  const calculateAge = (dob) => {
+    const today = new Date();
+    const birthDate = new Date(dob);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
   // Student validation
   const validateStudentData = () => {
     const requiredFields = [
@@ -93,6 +107,16 @@ export default function Auth() {
         return false;
       }
     }
+
+    // ✅ age check
+    if (studentData.dob) {
+      const age = calculateAge(studentData.dob);
+      if (age < 18) {
+        alert("You are under 18. Please sign up using your parent/guardian’s details.");
+        return false;
+      }
+    }
+
     if (studentData.password !== studentData.confirmPassword) {
       alert("Passwords do not match.");
       return false;
@@ -156,10 +180,16 @@ export default function Auth() {
   const handleSignup = async (e) => {
     e.preventDefault();
 
+    // ✅ check terms
+    if (!termsAccepted) {
+      alert("You must accept Terms & Privacy Policy to continue.");
+      return;
+    }
+
     try {
       if (role === "student") {
         if (!validateStudentData()) return;
-        await axios.post("http://localhost:5000/api/students/signup", studentData);
+      await api.post("/students/signup", studentData);
       } else {
         if (!validateTeacherData()) return;
 
@@ -175,12 +205,13 @@ export default function Auth() {
           }
         });
 
-        await axios.post("http://localhost:5000/api/teachers/signup", formData);
+       await api.post("/teachers/signup", formData);
       }
 
       alert(`${role} — within 3 working days your application status will be updated.`);
       setMode("signin");
       setStep(1);
+      setTermsAccepted(false);
 
     } catch (error) {
       console.error(error.response?.data || error.message);
@@ -195,142 +226,122 @@ export default function Auth() {
  // Signin
 const handleSignin = async (e) => {
   e.preventDefault();
+
   try {
-    const email = e.target.email.value;
+    const email = e.target.email.value.trim();   // trim spaces
     const password = e.target.password.value;
 
-    const res = await axios.post("http://localhost:5000/api/signin", {
-      email,
-      password
-    });
+    // ----- Call backend signin -----
+    const res = await api.post("/signin", { email, password });
 
-    // Expect backend returns { token, role, user }
-    const userRole = res.data.role;
-    const user = res.data.user; // 👈 must come from backend
+    const { token, role, user } = res.data;
 
-    // Save token & role
-    localStorage.setItem("token", res.data.token);
-    localStorage.setItem("role", userRole);
+    // ----- Store token & role -----
+    if (token) localStorage.setItem("token", token);
+    localStorage.setItem("role", role);
 
-    if (userRole === "teacher") {
+    // ----- Redirect based on role -----
+    if (role === "admin") {
+      navigate("/admin-dashboard", { state: { userRole: "admin" } });
+    } else if (role === "teacher") {
       localStorage.setItem("teacherId", user._id);
       navigate("/teacher-dashboard", { state: { userRole: "teacher" } });
-    } else {
+    } else if (role === "student") {
       localStorage.setItem("studentId", user._id);
       navigate("/student-dashboard", { state: { userRole: "student" } });
-      window.dispatchEvent(new Event('authStateChanged'));
+      // Optional: dispatch auth state change event
+      window.dispatchEvent(new Event("authStateChanged"));
+    } else {
+      alert("Signed in but unknown role. Contact admin.");
     }
+
   } catch (error) {
     console.error(error.response?.data || error.message);
-    alert(error.response?.data?.message || "Signin failed");
+
+    // Show backend error message if available
+    const message = error.response?.data?.message || "Signin failed";
+    alert(message);
   }
 };
 
-  const subjectOptions = [
-    "Mathematics", "Physics", "Chemistry", "Biology", "English",
-    "Computer Science", "History", "Geography", "Economics", "Business Studies", "Other"
-  ];
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-100 relative px-4 overflow-hidden">
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-10 left-10 w-24 h-24 bg-blue-200 rounded-full opacity-30 blur-2xl animate-pulse" />
-        <div className="absolute top-1/2 right-10 w-32 h-32 bg-purple-300 rounded-full opacity-20 blur-2xl animate-pulse" />
-        <div className="absolute bottom-10 left-1/2 w-20 h-20 bg-pink-300 rounded-full opacity-30 blur-2xl animate-bounce" />
-      </div>
+ return (
+  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-100 relative px-4 overflow-hidden">
+    <div className="absolute inset-0 -z-10">
+      <div className="absolute top-10 left-10 w-24 h-24 bg-blue-200 rounded-full opacity-30 blur-2xl animate-pulse" />
+      <div className="absolute top-1/2 right-10 w-32 h-32 bg-purple-300 rounded-full opacity-20 blur-2xl animate-pulse" />
+      <div className="absolute bottom-10 left-1/2 w-20 h-20 bg-pink-300 rounded-full opacity-30 blur-2xl animate-bounce" />
+    </div>
 
-      <motion.div
-        className="w-full max-w-md bg-white p-6 rounded-2xl shadow-2xl border border-blue-100"
-        initial="hidden"
-        animate="visible"
-        variants={fadeIn}
-      >
-        <motion.div custom={0} variants={fadeIn}>
-          {mode === "signin" ? (
-            <>
-              <h2 className="text-2xl font-bold text-center mb-2 text-blue-700">
-                Welcome Back
-              </h2>
-              <p className="text-center text-sm text-gray-500 mb-6">
-                Sign in to your account
+    <motion.div
+      className="w-full max-w-md bg-white p-6 rounded-2xl shadow-2xl border border-blue-100"
+      initial="hidden"
+      animate="visible"
+      variants={fadeIn}
+    >
+      <motion.div custom={0} variants={fadeIn}>
+        {mode === "signin" ? (
+          <>
+            {/* --- Signin Form --- */}
+            <h2 className="text-2xl font-bold text-center mb-2 text-blue-700">Welcome Back</h2>
+            <p className="text-center text-sm text-gray-500 mb-6">Sign in to your account</p>
+            <form className="space-y-4" onSubmit={handleSignin}>
+              <input type="email" name="email" placeholder="Enter your email" className="w-full p-2 border rounded-md" required />
+              <input type="password" name="password" placeholder="Enter your password" className="w-full p-2 border rounded-md" required />
+              <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+                className="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-md transition">
+                Sign In
+              </motion.button>
+              <p className="text-center text-sm mt-3">
+                Don't have an account?{" "}
+                <button type="button" onClick={() => setMode("signup")} className="text-blue-600 hover:underline">
+                  Sign up
+                </button>
               </p>
-              <form className="space-y-4" onSubmit={handleSignin}>
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter your email"
-                  className="w-full p-2 border rounded-md"
-                  required
-                />
-                <input
-                  type="password"
-                  name="password"
-                  placeholder="Enter your password"
-                  className="w-full p-2 border rounded-md"
-                  required
-                />
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-md transition"
-                >
-                  Sign In
-                </motion.button>
-                <p className="text-center text-sm mt-3">
-                  Don't have an account?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setMode("signup")}
-                    className="text-blue-600 hover:underline"
-                  >
-                    Sign up
-                  </button>
-                </p>
-              </form>
-            </>
-          ) : (
-            <>
-              <h2 className="text-xl font-bold text-center mb-2 text-purple-700">
-                Join Thousands of {role === "student" ? "Students" : "Teachers"} Worldwide
-              </h2>
+            </form>
+          </>
+        ) : (
+          <>
+            {/* --- Signup Section --- */}
+            <h2 className="text-xl font-bold text-center mb-2 text-purple-700">
+              Join Thousands of {role === "student" ? "Students" : "Teachers"} Worldwide
+            </h2>
 
-              <div className="flex justify-center mb-4 space-x-2">
-                <button
-                  type="button"
-                  className={`px-3 py-1 rounded-full border ${role === "student" ? "bg-blue-500 text-white" : "bg-white text-gray-700"}`}
-                  onClick={() => { setRole("student"); setStep(1); }}
-                >
-                  Student
-                </button>
-                <button
-                  type="button"
-                  className={`px-3 py-1 rounded-full border ${role === "teacher" ? "bg-blue-500 text-white" : "bg-white text-gray-700"}`}
-                  onClick={() => { setRole("teacher"); setStep(1); }}
-                >
-                  Teacher
-                </button>
-              </div>
+            {/* Toggle Student/Teacher */}
+            <div className="flex justify-center mb-4 space-x-2">
+              <button type="button"
+                className={`px-3 py-1 rounded-full border ${role === "student" ? "bg-blue-500 text-white" : "bg-white text-gray-700"}`}
+                onClick={() => { setRole("student"); setStep(1); setTermsAccepted(false); }}>
+                Student
+              </button>
+              <button type="button"
+                className={`px-3 py-1 rounded-full border ${role === "teacher" ? "bg-blue-500 text-white" : "bg-white text-gray-700"}`}
+                onClick={() => { setRole("teacher"); setStep(1); setTermsAccepted(false); }}>
+                Teacher
+              </button>
+            </div>
 
-              {/* Perks */}
-              <ul className="text-sm text-gray-600 mb-4 list-disc pl-5">
-                {role === "student" ? (
-                  <>
-                    <li>Browse all teachers</li>
-                    <li>Pay only for what you use</li>
-                    <li>Track sessions & progress</li>
-                  </>
-                ) : (
-                  <>
-                    <li>Earn on your schedule</li>
-                    <li>Set your own hourly rate</li>
-                    <li>Build a global student base</li>
-                  </>
-                )}
-              </ul>
+            {/* Perks */}
+            <ul className="text-sm text-gray-600 mb-4 list-disc pl-5">
+              {role === "student" ? (
+                <>
+                  <li>Browse all teachers</li>
+                  <li>Pay only for what you use</li>
+                  <li>Track sessions & progress</li>
+                </>
+              ) : (
+                <>
+                  <li>Earn on your schedule</li>
+                  <li>Set your own hourly rate</li>
+                  <li>Build a global student base</li>
+                </>
+              )}
+            </ul>
 
-              {/* STUDENT FORM */}
-              {role === "student" && (
-                <form className="space-y-3" onSubmit={handleSignup}>
+            {/* --- Student Signup Form --- */}
+            {role === "student" && (
+              <form className="space-y-3" onSubmit={handleSignup}>
+               
                   <input name="fullName" placeholder="Full Name *" className="w-full p-2 border rounded-md"
                     onChange={(e) => handleChange(e, "student")} required />
                   <input name="email" type="email" placeholder="Email *" className="w-full p-2 border rounded-md"
@@ -398,21 +409,25 @@ const handleSignin = async (e) => {
                     <option>Other</option>
                   </select>
 
-                 <label className="block text-sm font-medium">Subjects Interested *</label>
-<div className="flex flex-wrap gap-2">
-  {["Science", "Commerce", "Arts", "Others"].map(subj => (
-    <label key={subj} className="flex items-center space-x-1">
-      <input
-        name="subjects"
-        type="checkbox"
-        value={subj}
-        className="accent-blue-500"
-        onChange={(e) => handleChange(e, "student")}
-      />
-      <span>{subj}</span>
-    </label>
+<select
+  name="subjects"
+  onChange={(e) => handleChange(e, "student")}
+  className="border rounded px-3 py-2 w-full text-sm"
+>
+  <option value="">Subjects Interested</option>
+  {[
+    // 7th - 12th
+    "Science", "Math", "Social Studies", "English", "Arts", "Commerce",
+    // Undergraduate
+    "Computer Science", "Physics", "Chemistry", "Mathematics", "Economics", "Commerce", "Arts",
+    // Postgraduate
+    "MSc Physics", "MSc Chemistry", "MBA", "MA Economics", "MCom", "Others"
+  ].map((subj) => (
+    <option key={subj} value={subj}>
+      {subj}
+    </option>
   ))}
-</div>
+</select>
 
 
                   <select name="grade" className="w-full p-2 border rounded-md"
@@ -437,23 +452,37 @@ const handleSignin = async (e) => {
                   <input name="confirmPassword" type="password" placeholder="Confirm Password *" className="w-full p-2 border rounded-md"
                     onChange={(e) => handleChange(e, "student")} required />
 
-                  <label className="flex items-center space-x-2 text-sm">
-                    <input type="checkbox" className="accent-blue-500" />
-                    <span>I agree to the terms and conditions and privacy policy *</span>
-                  </label>
+               {/* Terms Checkbox */}
+                <label className="flex items-center space-x-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => setTermsAccepted(e.target.checked)}
+                    className="accent-blue-500"
+                  />
+                  <span>
+                    I agree to the <a href="/TermsOfService" className="text-blue-600 underline">Terms</a> and{" "}
+                    <a href="/PrivacyPolicy" className="text-blue-600 underline">Privacy Policy</a> *
+                  </span>
+                </label>
 
-                  <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                    className="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-md" type="submit">
-                    Sign Up
-                  </motion.button>
-                </form>
-              )}
+                {/* Disabled until accepted */}
+                <motion.button
+                  whileHover={termsAccepted ? { scale: 1.05 } : {}}
+                  whileTap={termsAccepted ? { scale: 0.95 } : {}}
+                  disabled={!termsAccepted}
+                  className={`w-full py-2 rounded-md text-white transition 
+                    ${termsAccepted ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-300 cursor-not-allowed"}`}
+                  type="submit"
+                >
+                  Sign Up
+                </motion.button>
+              </form>
+            )}
 
-              {/* TEACHER MULTI-STEP FORM */}
-             
-
-              {role === "teacher" && (
-                <form onSubmit={handleSignup}>
+            {/* --- Teacher Signup Form (multi-step) --- */}
+            {role === "teacher" && (
+              <form onSubmit={handleSignup}>
                   {/* Progress Bar */}
                   <div className="w-full h-2 bg-gray-200 rounded-full mb-4 overflow-hidden">
                     <div className="h-full bg-blue-500 transition-all" style={{ width: `${progressPercentage}%` }} />
@@ -555,22 +584,32 @@ const handleSignin = async (e) => {
                         </>
                       )}
 
-                      {/* Step 3 - Subjects */}
-                      {step === 3 && (
-                        <>
-                          <h3 className="text-sm font-semibold mb-1">Step 3: Subjects</h3>
-                          <label className="block text-sm">Select Subjects:</label>
-                          <div className="flex flex-wrap gap-2">
-                            {subjectOptions.map(subj => (
-                              <label key={subj} className="flex items-center space-x-1">
-                                <input name="subjects" type="checkbox" value={subj} className="accent-blue-500"
-                                  onChange={(e) => handleChange(e, "teacher")} />
-                                <span>{subj}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </>
-                      )}
+                     {/* Step 3 - Subjects */}
+{step === 3 && (
+  <>
+    <h3 className="text-sm font-semibold mb-1">Step 3: Subjects</h3>
+    <select
+      name="subjects"
+      onChange={(e) => handleChange(e, "teacher")}
+      className="border rounded px-3 py-2 w-full text-sm"
+    >
+      <option value="">Select Subject</option>
+      {[
+        // 7th - 12th
+        "Science", "Math", "Social Studies", "English", "Arts", "Commerce",
+        // Undergraduate
+        "Computer Science", "Physics", "Chemistry", "Mathematics", "Economics", "Commerce", "Arts",
+        // Postgraduate
+        "MSc Physics", "MSc Chemistry", "MBA", "MA Economics", "MCom", "Others"
+      ].map((subj) => (
+        <option key={subj} value={subj}>
+          {subj}
+        </option>
+      ))}
+    </select>
+  </>
+)}
+
 
                       {/* Step 4 - Experience */}
                       {step === 4 && (
@@ -591,56 +630,81 @@ const handleSignin = async (e) => {
                         </>
                       )}
 
-                      {/* Step 5 - Payment & Submit */}
-                      {step === 5 && (
-                        <>
-                          <h3 className="text-sm font-semibold mb-1">Step 5: Payment Details</h3>
-                          <input name="panCardNumber" placeholder="PAN Card Number" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} />
-                          <input name="aadharCardNumber" placeholder="Aadhar Card Number" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} />
-                          <input name="bankName" placeholder="Bank Name" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} />
-                          <input name="ifscCode" placeholder="IFSC Code" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} />
-                          <input name="accountNumber" placeholder="Account Number" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} />
+                 {/* Step 5 - Payment & Submit */}
+{step === 5 && (
+  <>
+    <h3 className="text-sm font-semibold mb-1">Step 5: Payment Details</h3>
+    <input name="panCardNumber" placeholder="PAN Card Number" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} />
+    <input name="aadharCardNumber" placeholder="Aadhar Card Number" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} />
+    <input name="bankName" placeholder="Bank Name" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} />
+    <input name="ifscCode" placeholder="IFSC Code" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} />
+    <input name="accountNumber" placeholder="Account Number" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} />
 
-                          <input name="password" type="password" placeholder="Create Password" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} required />
-                          <input name="confirmPassword" type="password" placeholder="Confirm Password" className="w-full p-2 border rounded-md"
-                            onChange={(e) => handleChange(e, "teacher")} required />
+    <input name="password" type="password" placeholder="Create Password" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} required />
+    <input name="confirmPassword" type="password" placeholder="Confirm Password" className="w-full p-2 border rounded-md"
+      onChange={(e) => handleChange(e, "teacher")} required />
 
-                          <motion.button
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                            className="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-md mt-3"
-                            type="submit"
-                          >
-                            Submit & Create Teacher Account
-                          </motion.button>
-                        </>
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
+    {/* ✅ Terms & Privacy Checkbox */}
+    <label className="flex items-center space-x-2 text-sm mt-2">
+      <input
+        type="checkbox"
+        checked={termsAccepted}
+        onChange={(e) => setTermsAccepted(e.target.checked)}
+        className="accent-blue-500"
+      />
+      <span>
+        I agree to the <a href="/TermsOfService" className="text-blue-600 underline">Terms</a> and{" "}
+        <a href="/PrivacyPolicy" className="text-blue-600 underline">Privacy Policy</a> *
+      </span>
+    </label>
 
-                  {/* Navigation (Back/Next) */}
-                  <div className="flex justify-between mt-4">
-                    {step > 1 ? (
-                      <button type="button" onClick={() => setStep(prev => prev - 1)} className="text-gray-600 hover:underline">← Back</button>
-                    ) : <div />}
+    {/* ✅ Disabled until accepted */}
+    <motion.button
+      whileHover={termsAccepted ? { scale: 1.05 } : {}}
+      whileTap={termsAccepted ? { scale: 0.95 } : {}}
+      disabled={!termsAccepted}
+      className={`w-full py-2 rounded-md mt-3 text-white transition 
+        ${termsAccepted ? "bg-blue-500 hover:bg-blue-600" : "bg-gray-300 cursor-not-allowed"}`}
+      type="submit"
+    >
+      Submit & Create Teacher Account
+    </motion.button>
+  </>
+)}
+</motion.div>
+</AnimatePresence>
 
-                    {step < 5 && (
-                      <button type="button" onClick={handleNextStep} className="ml-auto bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md">Next →</button>
-                    )}
-                  </div>
-                </form>
-              )}
+{/* Navigation (Back/Next) */}
+<div className="flex justify-between mt-4">
+  {step > 1 ? (
+    <button type="button" onClick={() => setStep(prev => prev - 1)} className="text-gray-600 hover:underline">
+      ← Back
+    </button>
+  ) : <div />}
 
-              <p className="text-center text-sm mt-4">
-                Already have an account?{" "}
-                <button type="button" onClick={() => setMode("signin")} className="text-blue-600 hover:underline">Sign in</button>
-              </p>
+  {step < 5 && (
+    <button type="button" onClick={handleNextStep}
+      className="ml-auto bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md">
+      Next →
+    </button>
+  )}
+</div>
+</form>
+)}
+
+<p className="text-center text-sm mt-4">
+  Already have an account?{" "}
+  <button type="button" onClick={() => setMode("signin")} className="text-blue-600 hover:underline">
+    Sign in
+  </button>
+</p>
+
             </>
           )}
         </motion.div>
@@ -648,3 +712,4 @@ const handleSignin = async (e) => {
     </div>
   );
 }
+

@@ -1,7 +1,13 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Mail, Phone, MapPin } from "lucide-react";
 
 export default function Footer() {
+  const location = useLocation();
+
+  // Agar URL me ye paths ho, footer ko hide kar dena
+  const hideFooterRoutes = ["/teacher-dashboard", "/student-dashboard", "/admin-dashboard"];
+  if (hideFooterRoutes.includes(location.pathname)) return null;
+
   return (
     <footer className="bg-gradient-to-r from-blue-700 to-indigo-700 text-white px-6 py-12">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10">
@@ -34,7 +40,6 @@ export default function Footer() {
                 About Us
               </Link>
             </li>
-            
           </ul>
         </div>
 
@@ -48,12 +53,12 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/privacy-policy" className="hover:underline">
+              <Link to="/PrivacyPolicy" className="hover:underline">
                 Privacy Policy
               </Link>
             </li>
             <li>
-              <Link to="/terms-of-service" className="hover:underline">
+              <Link to="/TermsOfService" className="hover:underline">
                 Terms of Service
               </Link>
             </li>
@@ -66,15 +71,15 @@ export default function Footer() {
           <ul className="space-y-3 text-sm">
             <li className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-white" />
-              <span>support@tuphoria.com</span>
+              <span>tuphoriainfo@gmail.com</span>
             </li>
             <li className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-white" />
-              <span>+91 98765 43210</span>
+              <span>+91 8169171706</span>
             </li>
             <li className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-white" />
-              <span>Tuphoria HQ, Connaught Place, New Delhi, India</span>
+              <span>67 B, Gopal Mansion, Guru Nanak Road, Bandra West Mumbai -400050</span>
             </li>
           </ul>
         </div>

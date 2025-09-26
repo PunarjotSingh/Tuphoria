@@ -33,7 +33,7 @@ const studentSchema = new mongoose.Schema(
 
     password: { type: String, required: true },
 
-    profilePhoto: { type: String, default: "" },
+    
     status: { type: String, enum: ["online", "offline"], default: "offline" },
 
 

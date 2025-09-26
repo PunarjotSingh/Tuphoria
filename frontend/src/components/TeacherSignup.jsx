@@ -1,4 +1,12 @@
 import React, { useState } from "react";
+import axios from "axios";
+
+// ==========================
+// API Setup
+// ==========================
+const LOCAL_API = "http://localhost:5000/api";
+const PROD_API = "https://educonnect-backend.com/api";
+const API = window.location.hostname === "localhost" ? LOCAL_API : PROD_API;
 
 const TeacherSignup = () => {
   const [step, setStep] = useState(1);
@@ -15,7 +23,7 @@ const TeacherSignup = () => {
     state: "",
     pincode: "",
     profilePhoto: null, // File object
-    profilePhotoUrl: "", // URL after upload
+    profilePhotoURL: "", // URL after upload
     qualification: "",
     specialization: "",
     university: "",
@@ -28,6 +36,9 @@ const TeacherSignup = () => {
     teachingMode: "",
   });
 
+  // ==========================
+  // Input Change Handler
+  // ==========================
   const handleChange = (e) => {
     const { name, value, files } = e.target;
     setFormData((prev) => ({
@@ -36,53 +47,79 @@ const TeacherSignup = () => {
     }));
   };
 
-  const uploadImage = async (file) => {
-    const formDataUpload = new FormData();
-    formDataUpload.append("profilePhoto", file);
+  // ==========================
+  // Upload Profile Photo
+  // ==========================
+  const uploadPhoto = async (file) => {
+    const data = new FormData();
+    data.append("profilePhoto", file);
 
-    const res = await fetch("http://localhost:5000/api/upload", {
-      method: "POST",
-      body: formDataUpload,
+    const res = await axios.post(`${API}/teachers/profilePhoto`, data, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
 
-    const data = await res.json();
-    return data.filePath; // URL from backend
+    return res.data.filePath; // backend returns file path
   };
 
+  // ==========================
+  // Step Navigation
+  // ==========================
   const nextStep = async () => {
     if (step === 2 && formData.profilePhoto) {
-      // Upload image when step 2 is done
-      const url = await uploadImage(formData.profilePhoto);
-      setFormData((prev) => ({
-        ...prev,
-        profilePhotoUrl: url,
-      }));
+      const uploadedURL = await uploadPhoto(formData.profilePhoto);
+      setFormData((prev) => ({ ...prev, profilePhotoURL: uploadedURL }));
     }
     setStep((prev) => prev + 1);
   };
 
   const prevStep = () => setStep((prev) => prev - 1);
 
+  // ==========================
+  // Submit Signup
+  // ==========================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const res = await fetch("http://localhost:5000/api/auth/teacher-signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
-    });
+    if (formData.password !== formData.confirmPassword) {
+      return alert("Passwords do not match!");
+    }
 
-    if (res.ok) {
-      alert("Teacher account created!");
-    } else {
-      alert("Error creating account");
+    const payload = {
+      fullName: formData.fullName,
+      email: formData.email,
+      phone: formData.phone,
+      password: formData.password,
+      dob: formData.dob,
+      gender: formData.gender,
+      city: formData.city,
+      state: formData.state,
+      profilePhoto: formData.profilePhotoURL,
+      highestQualification: formData.qualification,
+      university: formData.university,
+      specialization: formData.specialization,
+      graduationYear: formData.graduationYear,
+      yearsOfExperience: formData.experienceYears,
+      institutions: formData.institutions,
+      subjects: formData.skills.split(",").map((s) => s.trim()),
+      availability: formData.availability,
+      preferredLevels: formData.preferredLevels,
+      teachingMode: formData.teachingMode,
+    };
+
+    try {
+      const res = await axios.post(`${API}/teachers/signup`, payload);
+      if (res.status === 201) alert("✅ Teacher registered successfully!");
+    } catch (err) {
+      console.error("❌ Signup error:", err);
+      alert(err.response?.data?.message || "Error creating account");
     }
   };
 
   return (
-    <div style={{ maxWidth: "600px", margin: "0 auto" }}>
-      <h2>Teacher Signup — Step {step}</h2>
-      <form onSubmit={handleSubmit}>
+    <div className="max-w-xl mx-auto p-4">
+      <h2 className="text-xl font-bold mb-4">Teacher Signup — Step {step}</h2>
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {/* Step 1: Basic Info */}
         {step === 1 && (
           <>
             <input name="fullName" placeholder="Full Name" value={formData.fullName} onChange={handleChange} required />
@@ -93,6 +130,7 @@ const TeacherSignup = () => {
           </>
         )}
 
+        {/* Step 2: Personal Info + Profile Photo */}
         {step === 2 && (
           <>
             <input name="dob" type="date" value={formData.dob} onChange={handleChange} required />
@@ -102,21 +140,20 @@ const TeacherSignup = () => {
               <option value="Female">Female</option>
               <option value="Other">Other</option>
             </select>
-            <input name="address" placeholder="Address" value={formData.address} onChange={handleChange} required />
             <input name="city" placeholder="City" value={formData.city} onChange={handleChange} required />
             <input name="state" placeholder="State" value={formData.state} onChange={handleChange} required />
-            <input name="pincode" placeholder="PIN Code" value={formData.pincode} onChange={handleChange} required />
             <input name="profilePhoto" type="file" accept="image/*" onChange={handleChange} />
-            {formData.profilePhotoUrl && (
+            {formData.profilePhotoURL && (
               <img
-                src={`http://localhost:5000${formData.profilePhotoUrl}`}
+                src={`${API.replace("/api", "")}${formData.profilePhotoURL}`}
                 alt="Preview"
-                style={{ width: "100px", marginTop: "10px" }}
+                className="w-24 mt-2 rounded"
               />
             )}
           </>
         )}
 
+        {/* Step 3: Education */}
         {step === 3 && (
           <>
             <input name="qualification" placeholder="Highest Qualification" value={formData.qualification} onChange={handleChange} required />
@@ -126,14 +163,16 @@ const TeacherSignup = () => {
           </>
         )}
 
+        {/* Step 4: Experience */}
         {step === 4 && (
           <>
             <input name="experienceYears" type="number" placeholder="Years of Experience" value={formData.experienceYears} onChange={handleChange} required />
             <input name="institutions" placeholder="Previous Institutions" value={formData.institutions} onChange={handleChange} />
-            <input name="skills" placeholder="Skills / Subjects Taught" value={formData.skills} onChange={handleChange} required />
+            <input name="skills" placeholder="Skills / Subjects Taught (comma-separated)" value={formData.skills} onChange={handleChange} required />
           </>
         )}
 
+        {/* Step 5: Availability */}
         {step === 5 && (
           <>
             <input name="availability" placeholder="Available Days & Times" value={formData.availability} onChange={handleChange} required />
@@ -147,17 +186,19 @@ const TeacherSignup = () => {
           </>
         )}
 
+        {/* Step 6: Review */}
         {step === 6 && (
           <>
-            <h3>Review Your Details</h3>
-            <pre>{JSON.stringify(formData, null, 2)}</pre>
+            <h3 className="font-semibold mb-2">Review Your Details</h3>
+            <pre className="bg-gray-100 p-2 rounded">{JSON.stringify(formData, null, 2)}</pre>
           </>
         )}
 
-        <div style={{ marginTop: "20px" }}>
-          {step > 1 && <button type="button" onClick={prevStep}>Back</button>}
-          {step < 6 && <button type="button" onClick={nextStep}>Next</button>}
-          {step === 6 && <button type="submit">Submit</button>}
+        {/* Navigation Buttons */}
+        <div className="flex gap-2 mt-4">
+          {step > 1 && <button type="button" onClick={prevStep} className="px-3 py-1 bg-gray-300 rounded">Back</button>}
+          {step < 6 && <button type="button" onClick={nextStep} className="px-3 py-1 bg-blue-600 text-white rounded">Next</button>}
+          {step === 6 && <button type="submit" className="px-3 py-1 bg-green-600 text-white rounded">Submit</button>}
         </div>
       </form>
     </div>
@@ -165,3 +206,4 @@ const TeacherSignup = () => {
 };
 
 export default TeacherSignup;
+

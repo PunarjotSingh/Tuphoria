@@ -56,7 +56,7 @@ const TermsOfService = () => {
           </h2>
           <ul className="list-disc list-inside mt-4 space-y-2">
             <li>
-              Teachers earn on a <span className="font-semibold">per-minute basis</span> 
+              Teachers earn on a <span className="font-semibold">per-minute basis </span> 
               with <span className="font-semibold">80% of session fees</span> paid 
               to them, and <span className="font-semibold">20%</span> retained 
               by Tuphoria as a service fee.

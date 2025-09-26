@@ -13,10 +13,10 @@ const Contact = () => {
 
     emailjs
       .sendForm(
-        process.env.REACT_APP_EMAILJS_SERVICE_ID,
-        process.env.REACT_APP_EMAILJS_TEMPLATE_ID,
+        "service_ynudsqm",      // ✅ Hardcoded Service ID
+        "template_bew53tq",     // ✅ Hardcoded Template ID
         form.current,
-        process.env.REACT_APP_EMAILJS_PUBLIC_KEY
+        "y0XwQDVl9gdqBNKtR"     // ✅ Hardcoded Public Key
       )
       .then(
         () => {
@@ -53,9 +53,7 @@ const Contact = () => {
           transition={{ duration: 0.7 }}
           className="space-y-8"
         >
-          <h2 className="text-2xl font-bold text-blue-700">
-            Get in Touch
-          </h2>
+          <h2 className="text-2xl font-bold text-blue-700">Get in Touch</h2>
           <p className="text-lg text-gray-700 leading-relaxed">
             Have questions, feedback, or collaboration ideas?  
             We’d love to hear from you. Reach out using the form or contact us directly.
@@ -64,18 +62,18 @@ const Contact = () => {
           <div className="space-y-5">
             <div className="flex items-center gap-4 p-4 bg-white/70 backdrop-blur-md rounded-xl shadow-sm hover:shadow-md transition">
               <Mail className="text-blue-600 w-6 h-6" />
-              <p className="text-gray-700 text-lg">support@tuphoria.com</p>
+              <p className="text-gray-700 text-lg">tuphoriainfo@gmail.com</p>
             </div>
 
             <div className="flex items-center gap-4 p-4 bg-white/70 backdrop-blur-md rounded-xl shadow-sm hover:shadow-md transition">
               <Phone className="text-blue-600 w-6 h-6" />
-              <p className="text-gray-700 text-lg">+91 98765 43210</p>
+              <p className="text-gray-700 text-lg">+91 8169171706</p>
             </div>
 
             <div className="flex items-center gap-4 p-4 bg-white/70 backdrop-blur-md rounded-xl shadow-sm hover:shadow-md transition">
               <MapPin className="text-blue-600 w-6 h-6" />
               <p className="text-gray-700 text-lg">
-                Tuphoria HQ, Connaught Place, New Delhi, India
+                67 B, Gopal Mansion, Guru Nanak Road, Bandra West, Mumbai - 400050
               </p>
             </div>
           </div>
@@ -92,54 +90,46 @@ const Contact = () => {
             Send us a Message
           </h2>
           <form ref={form} onSubmit={sendEmail} className="space-y-6">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
+            {/* Name */}
+            <div>
               <label className="block mb-2 font-medium text-gray-700">
                 Your Name
               </label>
               <input
                 type="text"
-                name="user_name"
+                name="from_name" // ✅ must match template variable
                 required
                 className="w-full border border-gray-200 rounded-lg px-4 py-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.5 }}
-            >
+            {/* Email */}
+            <div>
               <label className="block mb-2 font-medium text-gray-700">
                 Your Email
               </label>
               <input
                 type="email"
-                name="user_email"
+                name="reply_to" // ✅ must match template variable
                 required
                 className="w-full border border-gray-200 rounded-lg px-4 py-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-            >
+            {/* Message */}
+            <div>
               <label className="block mb-2 font-medium text-gray-700">
                 Message
               </label>
               <textarea
-                name="message"
+                name="message" // ✅ must match template variable
                 rows="5"
                 required
                 className="w-full border border-gray-200 rounded-lg px-4 py-3 shadow-sm focus:ring-2 focus:ring-blue-500 outline-none"
               ></textarea>
-            </motion.div>
+            </div>
 
+            {/* Submit Button */}
             <motion.button
               type="submit"
               disabled={status === "loading"}
